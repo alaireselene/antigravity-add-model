@@ -1,6 +1,7 @@
 import { ModelStore, ModelEntry, SecretCodec } from './modelStore';
 import { loginGoogleAccount, GoogleLoginOptions } from './googleOAuth';
 import { prepareGoogleAccount } from './googleOnboarding';
+import { type EffortGroup } from './proxy/modelCatalog';
 import { GoogleAccount, GooglePoolOptions, refreshGoogleAccount, fetchGoogleQuota } from './googleAccounts';
 export interface ProbeParams {
     name?: string;
@@ -19,6 +20,10 @@ export interface GatewayConnection {
     url: string;
     token?: string;
     dashboardUrl?: string;
+}
+export interface CreateEffortVariantsOptions {
+    levels?: EffortGroup['suffix'][];
+    displayName?: string;
 }
 export interface DiscoveredModel {
     id: string;
@@ -55,9 +60,10 @@ export declare function createModelManager(directory: string, codec: SecretCodec
         }[];
         status: number;
     }>;
-    createEffortVariants(name: string): {
+    createEffortVariants(name: string, options?: CreateEffortVariantsOptions): {
         success: boolean;
         count: number;
+        groupId: string;
     };
     googleLogin(options: GoogleLoginOptions): Promise<{
         success: boolean;

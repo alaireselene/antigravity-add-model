@@ -47,7 +47,23 @@ const googleOAuth_1 = require("./googleOAuth");
 const googleOnboarding_1 = require("./googleOnboarding");
 const generationProbe_1 = require("./generationProbe");
 const schemaValidator_1 = require("./schemaValidator");
+const modelCatalog_1 = require("./proxy/modelCatalog");
 const googleAccounts_1 = require("./googleAccounts");
+const EFFORT_LEVEL_ORDER = ['low', 'medium', 'high', 'xhigh'];
+const EFFORT_LEVEL_META = {
+    low: { label: 'Low', budget: 1024 },
+    medium: { label: 'Medium', budget: 4096 },
+    high: { label: 'High', budget: 8192 },
+    xhigh: { label: 'Extra High', budget: 16384 },
+};
+function effortGroupSlugBase(value) {
+    const slug = value
+        .replace(/^models\//, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    return slug && /^[a-z0-9]/.test(slug) ? slug : 'model';
+}
 function checkedUrl(value) {
     const url = new URL(value);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
@@ -302,7 +318,8 @@ function createModelManager(directory, codec, openExternal, overrides = {}) {
                 continue;
             const secretChanged = ['accessToken', 'refreshToken', 'clientSecret'].some((field) => (current?.encryptedGoogleAccounts ? (0, modelStore_1.decodeSecret)(account[field], codec) : account[field] || '') !==
                 (previous?.encryptedGoogleAccounts ? (0, modelStore_1.decodeSecret)(old[field], codec) : old[field] || ''));
-            if (secretChanged || ['clientId', 'project', 'authMode', 'cloudCodeEndpoint'].some((field) => old[field] !== account[field]))
+            if (secretChanged ||
+                ['clientId', 'project', 'authMode', 'cloudCodeEndpoint'].some((field) => old[field] !== account[field]))
                 (0, googleAccounts_1.resetGoogleAccountState)(account.id);
         }
         return { success: true };
@@ -560,42 +577,92 @@ function createModelManager(directory, codec, openExternal, overrides = {}) {
         saveModel,
         presets: () => providers_1.PROVIDERS,
         discoverModels,
-        createEffortVariants(name) {
-            const source = store.list().find((model) => model.name === name);
+        createEffortVariants(name, options) {
+            const existing = store.list();
+            const source = existing.find((model) => model.name === name);
             if (!source)
                 throw new Error('Original model no longer exists');
             if (source.supportsThinking === false)
                 throw new Error('This model is configured without reasoning support');
-            const names = new Set(store.list().map((model) => model.name));
+            const requested = Array.isArray(options?.levels)
+                ? EFFORT_LEVEL_ORDER.filter((level) => options.levels.includes(level))
+                : ['low', 'medium', 'high'];
+            if (!requested.length)
+                throw new Error('Select at least one reasoning effort level');
+            const primaryEffort = requested.includes('medium') ? 'medium' : requested[0];
+            const names = new Set(existing.map((model) => model.name));
             const format = (0, providers_1.resolveApiFormat)(source.provider, source.apiFormat);
-            const copies = ['low', 'medium', 'high'].map((effort, index) => {
-                let target = `${name}-${effort}`;
-                let suffix = 2;
-                while (names.has(target))
-                    target = `${name}-${effort}-${suffix++}`;
-                names.add(target);
-                const copy = {
-                    ...source,
-                    name: target,
-                    copyFrom: name,
-                    displayName: `${source.displayName || source.externalModelName || source.name} (${effort})`,
+            const groupDisplayName = (typeof options?.displayName === 'string' ? options.displayName.trim() : '') ||
+                source.displayName ||
+                source.externalModelName ||
+                source.name;
+            const applyEffort = (base, effort, groupId) => {
+                const meta = EFFORT_LEVEL_META[effort];
+                const entry = {
+                    ...base,
+                    enabled: true,
+                    displayName: `${groupDisplayName} (${meta.label})`,
                     reasoningEffort: effort,
+                    effortGroup: {
+                        id: groupId,
+                        displayName: groupDisplayName,
+                        suffix: effort,
+                        label: meta.label,
+                    },
                 };
                 if (format !== 'openai') {
-                    const budget = [1024, 4096, 8192][index];
-                    copy.thinkingBudget = budget;
-                    copy.maxOutputTokens = Math.max(Number(source.maxOutputTokens) || 16384, budget + 1024);
-                    if (source.contextWindow && Number(source.contextWindow) <= Number(copy.maxOutputTokens))
+                    entry.thinkingBudget = meta.budget;
+                    entry.maxOutputTokens = Math.max(Number(source.maxOutputTokens) || 16384, meta.budget + 1024);
+                    if (source.contextWindow && Number(source.contextWindow) <= Number(entry.maxOutputTokens))
                         throw new Error('The configured context window is too small for these thinking budgets. Adjust the model limits first.');
                 }
-                const validation = (0, schemaValidator_1.validateCustomModel)(copy);
+                const validation = (0, schemaValidator_1.validateCustomModel)(entry);
                 if (!validation.valid)
                     throw new Error(validation.error);
-                return copy;
-            });
-            for (const copy of copies)
+                return entry;
+            };
+            const buildEntries = (groupId) => {
+                const usedNames = new Set(names);
+                const updatedSource = applyEffort(source, primaryEffort, groupId);
+                const newCopies = requested
+                    .filter((effort) => effort !== primaryEffort)
+                    .map((effort) => {
+                    let target = `${name}-${effort}`;
+                    let suffix = 2;
+                    while (usedNames.has(target))
+                        target = `${name}-${effort}-${suffix++}`;
+                    usedNames.add(target);
+                    return applyEffort({ ...source, name: target, copyFrom: name }, effort, groupId);
+                });
+                return { updatedSource, newCopies };
+            };
+            const others = existing.filter((model) => model.name !== source.name);
+            const baseId = effortGroupSlugBase(source.name || groupDisplayName);
+            let attempt = 1;
+            let groupId;
+            let updatedSource;
+            let newCopies;
+            while (true) {
+                const candidateId = attempt === 1 ? baseId : `${baseId}-${attempt}`;
+                const candidate = buildEntries(candidateId);
+                const conflicts = (0, modelCatalog_1.effortGroupConflicts)([
+                    ...others,
+                    candidate.updatedSource,
+                    ...candidate.newCopies,
+                ]);
+                if (!conflicts.length) {
+                    groupId = candidateId;
+                    updatedSource = candidate.updatedSource;
+                    newCopies = candidate.newCopies;
+                    break;
+                }
+                attempt++;
+            }
+            // Save the converted source model first so its old ungrouped slug cannot conflict with the new group ID.
+            store.save(updatedSource);
+            for (const copy of newCopies)
                 store.save(copy);
-            return { success: true, count: copies.length };
+            return { success: true, count: requested.length, groupId };
         },
         async googleLogin(options) {
             if (loginController)
@@ -641,7 +708,8 @@ function createModelManager(directory, codec, openExternal, overrides = {}) {
                 const accounts = Array.isArray(model.googleAccounts) ? model.googleAccounts : [];
                 const index = accounts.findIndex((existing) => input.replaceAccountId
                     ? existing.id === input.replaceAccountId
-                    : existing.id === account.id || (!!account.email && existing.email?.toLowerCase() === account.email.toLowerCase()));
+                    : existing.id === account.id ||
+                        (!!account.email && existing.email?.toLowerCase() === account.email.toLowerCase()));
                 if (input.replaceAccountId && index < 0)
                     continue;
                 if (index >= 0) {
@@ -650,7 +718,14 @@ function createModelManager(directory, codec, openExternal, overrides = {}) {
                         throw new Error('The signed-in email does not match this account. Add it as a separate account instead.');
                     // The renderer receives masked secrets. Resolve the fresh credentials
                     // using the pending login ID before preserving the saved account ID.
-                    accounts[index] = { ...account, refreshToken: account.refreshToken || '', clientSecret: account.clientSecret || '', id: previous.id, label: previous.label || account.label, enabled: previous.enabled };
+                    accounts[index] = {
+                        ...account,
+                        refreshToken: account.refreshToken || '',
+                        clientSecret: account.clientSecret || '',
+                        id: previous.id,
+                        label: previous.label || account.label,
+                        enabled: previous.enabled,
+                    };
                     resetIds.push(previous.id);
                 }
                 else
@@ -660,7 +735,8 @@ function createModelManager(directory, codec, openExternal, overrides = {}) {
             return updateGoogleModels(changed, resetIds);
         },
         googleSelectAccount(input) {
-            const changed = googleModels().filter((model) => model.name === input.modelName && Array.isArray(model.googleAccounts) &&
+            const changed = googleModels().filter((model) => model.name === input.modelName &&
+                Array.isArray(model.googleAccounts) &&
                 (input.accountId === undefined ||
                     model.googleAccounts.some((account) => account.id === input.accountId && account.enabled !== false)));
             for (const model of changed) {
@@ -678,17 +754,23 @@ function createModelManager(directory, codec, openExternal, overrides = {}) {
             for (const model of googleModels()) {
                 if (model.name !== input.modelName)
                     continue;
-                if (!Array.isArray(model.googleAccounts) || !model.googleAccounts.some((account) => account.id === input.accountId))
+                if (!Array.isArray(model.googleAccounts) ||
+                    !model.googleAccounts.some((account) => account.id === input.accountId))
                     continue;
                 const accounts = model.googleAccounts.filter((account) => account.id !== input.accountId);
                 const pool = { ...(model.googlePool || {}) };
                 if (pool.preferredAccountId === input.accountId)
                     delete pool.preferredAccountId;
-                changed.push({ ...model, googleAccounts: accounts, googlePool: pool,
-                    ...(!accounts.some((account) => account.enabled !== false) ? { enabled: false } : {}) });
+                changed.push({
+                    ...model,
+                    googleAccounts: accounts,
+                    googlePool: pool,
+                    ...(!accounts.some((account) => account.enabled !== false) ? { enabled: false } : {}),
+                });
             }
             const result = updateGoogleModels(changed, []);
-            if (!googleModels().some((model) => Array.isArray(model.googleAccounts) && model.googleAccounts.some((account) => account.id === input.accountId))) {
+            if (!googleModels().some((model) => Array.isArray(model.googleAccounts) &&
+                model.googleAccounts.some((account) => account.id === input.accountId))) {
                 (0, googleAccounts_1.resetGoogleAccountState)(input.accountId);
                 pending.delete(input.accountId);
             }

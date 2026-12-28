@@ -184,9 +184,352 @@ window.addEventListener('DOMContentLoaded', () => {
       .agy-fleet{margin:18px 0;border:1px solid #303036;border-radius:10px;padding:14px;min-width:0}.agy-fleet-table{width:100%;border-collapse:separate;border-spacing:0 12px;text-align:left;table-layout:fixed}.agy-fleet-table td{padding:0}.agy-fleet-card{background:#202024;border:1px solid #3f3f46;border-radius:10px;padding:16px;min-width:0}.agy-fleet-card-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.agy-fleet-card-header .agy-actions{margin:0}.agy-fleet-label{font-size:14px;font-weight:600;overflow-wrap:anywhere}.agy-fleet-pools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px}.agy-fleet-pool{border:1px solid #303036;border-radius:8px;padding:12px;background:#18181b;min-width:0}.agy-fleet-pool .agy-actions{margin-bottom:0}.agy-fleet-account-state{margin-top:5px}.agy-pool-badge{display:inline-block;padding:2px 6px;border-radius:5px;background:#27272c;color:#a1a1aa;font-size:11px}.agy-pool-preferred,.agy-plan-pro{color:#86efac}.agy-pool-disabled{color:#fca5a5}.agy-fleet-quotas{display:grid;gap:10px;margin:12px 0}.agy-quota-group{display:grid;gap:8px}.agy-quota-group-title{font-size:11px;font-weight:600;color:#d4d4d8}.agy-quota-bucket{min-width:0}.agy-quota-heading{display:flex;justify-content:space-between;gap:8px;font-size:12px;flex-wrap:wrap}.agy-quota-bucket progress{display:block;width:100%;height:7px;margin:5px 0;accent-color:#86efac}.agy-quota-bucket[data-exhausted="true"] progress{accent-color:#f87171}.agy-quota-bucket[data-exhausted="true"] .agy-quota-value{color:#fca5a5}.agy-quota-reset{font-size:11px;color:#a1a1aa}.agy-fleet-fallback{display:flex;align-items:center;gap:8px;font-size:12px}.agy-fleet-fallback input{width:auto!important;accent-color:#86efac}.agy-fleet-details[hidden]{display:none}
       #agy-fleet-target-pool{font:inherit;color:#fafafa;background:#25252a;border:1px solid #414149;border-radius:6px;padding:6px;max-width:240px}#agy-fleet-target-pool option{background:#25252a;color:#fafafa}
       .agy-model-search-box{padding:6px 8px}.agy-model-search-input{box-sizing:border-box;width:100%;font:inherit;color:inherit;background:transparent;border:1px solid #52525b;border-radius:5px;padding:6px}.agy-model-no-results{padding:8px;color:#a1a1aa;font-size:12px}
+      .agy-provider-icon{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 16px;line-height:0;vertical-align:middle;pointer-events:none}
+      .agy-provider-icon svg{width:16px;height:16px;display:block}
+      .agy-provider-icon-inline{margin-right:8px}
+      .agy-group-title{display:inline-flex;align-items:center;gap:7px}
+      .agy-provider-select-wrap{display:flex;align-items:center;gap:8px}
+      .agy-provider-select-wrap select{flex:1;min-width:0}
+      .agy-composer-provider-icon{margin-right:5px}
+      [data-agy-provider-toolbar]:has(> [data-agy-provider-icon]){display:inline-flex!important;align-items:center;max-width:100%}
       @media(max-width:600px){.agy-grid{grid-template-columns:1fr}#agy-modal-card{padding:16px}.agy-row .agy-actions{width:100%}}
     `;
         document.head.append(style);
+    }
+    const PROVIDER_ICONS = {
+        openai: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.4 10.1a5.4 5.4 0 0 0-.5-4.4 5.5 5.5 0 0 0-5.9-2.6A5.4 5.4 0 0 0 10.9 1a5.5 5.5 0 0 0-5.2 3.8 5.4 5.4 0 0 0-3.6 2.6 5.5 5.5 0 0 0 .7 6.4 5.4 5.4 0 0 0 .5 4.4 5.5 5.5 0 0 0 5.9 2.6A5.4 5.4 0 0 0 13.1 23a5.5 5.5 0 0 0 5.2-3.8 5.4 5.4 0 0 0 3.6-2.6 5.5 5.5 0 0 0-.5-6.5Zm-8.3 11.4a4.1 4.1 0 0 1-2.6-.9l.1-.1 4.3-2.5a.7.7 0 0 0 .4-.6v-6.1l1.8 1v5.1a4.1 4.1 0 0 1-4 4.1Zm-8.8-3.8a4.1 4.1 0 0 1-.5-2.7l.1.1 4.3 2.5a.7.7 0 0 0 .7 0l5.3-3v2.1l-4.4 2.5a4.1 4.1 0 0 1-5.5-1.5Zm-1.1-9.5a4.1 4.1 0 0 1 2.1-1.8v5.1c0 .3.1.5.4.6l5.2 3-1.8 1-4.4-2.5a4.1 4.1 0 0 1-1.5-5.4Zm15 3.5-5.2-3 1.8-1 4.4 2.5a4.1 4.1 0 0 1-.6 7.4v-5.2a.7.7 0 0 0-.4-.7Zm1.8-2.7-.1-.1-4.3-2.5a.7.7 0 0 0-.7 0l-5.3 3V7.3l4.4-2.5a4.1 4.1 0 0 1 6 4.2Zm-11.4 3.7-1.8-1V6.6a4.1 4.1 0 0 1 6.7-3.2l-.1.1-4.3 2.5a.7.7 0 0 0-.4.6l-.1 6.1Zm1-2.1 2.4-1.4 2.4 1.4v2.8L12 14.8l-2.4-1.4v-2.8Z" fill="#10A37F"/></svg>',
+        anthropic: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><g stroke="#D97757" stroke-width="2" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="18.7" y2="18.7"/><line x1="18.7" y1="5.3" x2="5.3" y2="18.7"/><line x1="8.4" y1="3.2" x2="15.6" y2="20.8"/><line x1="3.2" y1="15.6" x2="20.8" y2="8.4"/></g></svg>',
+        google: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2c.6 5.2 4.8 9.4 10 10H12V2Z" fill="#4285F4"/><path d="M12 2c-.6 5.2-4.8 9.4-10 10h10V2Z" fill="#EA4335"/><path d="M12 22c-.6-5.2-4.8-9.4-10-10h10v10Z" fill="#FBBC05"/><path d="M12 22c.6-5.2 4.8-9.4 10-10H12v10Z" fill="#34A853"/></svg>',
+        'google-cloudcode': '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2c.6 5.2 4.8 9.4 10 10H12V2Z" fill="#4285F4"/><path d="M12 2c-.6 5.2-4.8 9.4-10 10h10V2Z" fill="#EA4335"/><path d="M12 22c-.6-5.2-4.8-9.4-10-10h10v10Z" fill="#FBBC05"/><path d="M12 22c.6-5.2 4.8-9.4 10-10H12v10Z" fill="#34A853"/></svg>',
+        openrouter: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h4.5c2 0 3-4.5 5.5-4.5H19" stroke="#6467F2" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12h4.5c2 0 3 4.5 5.5 4.5H19" stroke="#818CF8" stroke-width="2.2" stroke-linecap="round"/><path d="m16.5 5 3.5 2.5-3.5 2.5M16.5 14l3.5 2.5-3.5 2.5" stroke="#6467F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        'workers-ai': '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16.8 17.5H6.6a3.6 3.6 0 0 1-.4-7.2A5.3 5.3 0 0 1 16.5 9a3.5 3.5 0 0 1 .3 8.5Z" fill="#F38020"/><path d="M18.6 12.2a2.6 2.6 0 0 1 1.4 5.3h-3.6l2.2-5.3Z" fill="#FBAE40"/></svg>',
+        together: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="#0F6FFF"/><circle cx="16" cy="8" r="3.2" fill="#38BDF8"/><circle cx="8" cy="16" r="3.2" fill="#38BDF8"/><circle cx="16" cy="16" r="3.2" fill="#0F6FFF"/></svg>',
+        huggingface: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#FFD21E"/><circle cx="8.8" cy="10" r="1.4" fill="#18181B"/><circle cx="15.2" cy="10" r="1.4" fill="#18181B"/><path d="M8.5 14c.9 1.6 2.1 2.3 3.5 2.3s2.6-.7 3.5-2.3" stroke="#18181B" stroke-width="1.8" stroke-linecap="round"/><circle cx="6.8" cy="12.5" r="1.3" fill="#FF9D0B"/><circle cx="17.2" cy="12.5" r="1.3" fill="#FF9D0B"/></svg>',
+        sambanova: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17.5 6.5c-1.8-1.5-5.6-2-8-.4-2.2 1.4-2 4.3.6 5.2l4 1.3c2.5.8 2.8 3.8.5 5.2-2.4 1.5-6.2 1.1-8.2-.6" stroke="#FF6B00" stroke-width="2.6" stroke-linecap="round"/></svg>',
+        siliconflow: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9L12 2.5Z" fill="#6E40C9"/><path d="M12 6.5 17 9.5v5L12 17.5 7 14.5v-5L12 6.5Z" fill="#C4B5FD"/></svg>',
+        novita: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 19V5l14 14V5" stroke="#23D18B" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        dashscope: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.5 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2.5M16.5 7H19a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2.5M8.5 12h7" stroke="#FF6A00" stroke-width="2.4" stroke-linecap="round"/></svg>',
+        deepseek: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.6 9.8c-.6-.9-1.9-.6-2.4.1-.5.6-.9 1.3-1.4 1.2-.6-.1-.8-1.4-1.5-2.6-1.4-2.3-4.1-3.8-7.1-3.4-3.7.5-6.2 3.9-5.8 7.5.4 3.8 3.6 6.7 7.6 6.8 3.2.1 6-1.6 7.5-4.3.7-1.2 1.2-2.2 2.3-2.9.9-.6 1.3-1.6.8-2.4Z" fill="#4D6BFE"/><circle cx="9.2" cy="11.2" r="1.2" fill="#FFFFFF"/><path d="M12.5 14.5c1.5.5 3.1.1 4.1-1" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round"/></svg>',
+        kimi: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16.8 15.6A7.2 7.2 0 0 1 8.4 7.2a7.2 7.2 0 0 1 .9-3.5A8.5 8.5 0 1 0 20.3 14.7a7.2 7.2 0 0 1-3.5.9Z" fill="#38BDF8"/><circle cx="17.5" cy="6.5" r="2" fill="#E0F2FE"/></svg>',
+        fireworks: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><g stroke="#FF4F00" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="21"/><line x1="3" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="21" y2="12"/></g><g stroke="#FACC15" stroke-width="2" stroke-linecap="round"><line x1="5.6" y1="5.6" x2="9.2" y2="9.2"/><line x1="14.8" y1="14.8" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="14.8" y2="9.2"/><line x1="9.2" y1="14.8" x2="5.6" y2="18.4"/></g><circle cx="12" cy="12" r="2.2" fill="#FF4F00"/></svg>',
+        groq: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="#F55036" stroke-width="2.8"/><path d="M12 12h6.5" stroke="#F55036" stroke-width="2.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="#F55036"/></svg>',
+        mistral: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="3.6" height="3.2" fill="#FFD800"/><rect x="17.4" y="4" width="3.6" height="3.2" fill="#FFD800"/><rect x="3" y="7.2" width="7.2" height="3.2" fill="#FFAF00"/><rect x="13.8" y="7.2" width="7.2" height="3.2" fill="#FFAF00"/><rect x="3" y="10.4" width="18" height="3.2" fill="#FF8205"/><rect x="3" y="13.6" width="3.6" height="3.2" fill="#FA500F"/><rect x="10.2" y="13.6" width="3.6" height="3.2" fill="#FA500F"/><rect x="17.4" y="13.6" width="3.6" height="3.2" fill="#FA500F"/><rect x="3" y="16.8" width="5.4" height="3.2" fill="#E10500"/><rect x="15.6" y="16.8" width="5.4" height="3.2" fill="#E10500"/></svg>',
+        codestral: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="3.6" height="3.2" fill="#FFD800"/><rect x="17.4" y="4" width="3.6" height="3.2" fill="#FFD800"/><rect x="3" y="7.2" width="7.2" height="3.2" fill="#FFAF00"/><rect x="13.8" y="7.2" width="7.2" height="3.2" fill="#FFAF00"/><rect x="3" y="10.4" width="18" height="3.2" fill="#FF8205"/><rect x="3" y="13.6" width="3.6" height="3.2" fill="#FA500F"/><rect x="10.2" y="13.6" width="3.6" height="3.2" fill="#FA500F"/><rect x="17.4" y="13.6" width="3.6" height="3.2" fill="#FA500F"/><rect x="3" y="16.8" width="5.4" height="3.2" fill="#E10500"/><rect x="15.6" y="16.8" width="5.4" height="3.2" fill="#E10500"/></svg>',
+        cerebras: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 7.5A7.5 7.5 0 1 0 18 16.5" stroke="#F15A29" stroke-width="2.8" stroke-linecap="round"/><path d="M15.2 9.8a3.8 3.8 0 1 0 0 4.4" stroke="#FB923C" stroke-width="2.2" stroke-linecap="round"/></svg>',
+        nvidia: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3" fill="#76B900"/><path d="M6.5 12c1.8-2.8 5-4 8.5-3.2 1.8.4 3.1 1.5 3.5 3.2-.6 2.1-2.8 3.6-5.6 3.5-2.3-.1-4.1-1.3-4.6-3.1-.3-1.2.4-2.4 1.7-2.6 1.2-.2 2.4.5 2.6 1.6.1.7-.3 1.4-1 1.5" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round"/></svg>',
+        minimax: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="9" width="3" height="6" rx="1.5" fill="#F23F5D"/><rect x="7.5" y="5" width="3" height="14" rx="1.5" fill="#FF5E62"/><rect x="12" y="7" width="3" height="10" rx="1.5" fill="#FF7A45"/><rect x="16.5" y="4" width="3" height="16" rx="1.5" fill="#F23F5D"/></svg>',
+        opencode: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="#F1ECEC"/><rect x="8" y="7" width="8" height="10" rx="1" fill="#18181B"/><rect x="10" y="11" width="4" height="6" fill="#6366F1"/></svg>',
+        zen: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="#F1ECEC"/><rect x="8" y="7" width="8" height="10" rx="1" fill="#18181B"/><rect x="10" y="11" width="4" height="6" fill="#A78BFA"/></svg>',
+        'opencode-go': '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="#F1ECEC"/><rect x="8" y="7" width="8" height="10" rx="1" fill="#18181B"/><rect x="10" y="11" width="4" height="6" fill="#22C55E"/></svg>',
+        wafer: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#0EA5E9"/><path d="M5 9h14M5 15h14M9 4.5v15M15 4.5v15" stroke="#E0F2FE" stroke-width="1.3"/></svg>',
+        zai: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="#3861FB"/><path d="M8 8h8l-8 8h8" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        xai: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 4h3.6l11.4 16h-3.6L4.5 4Z" fill="#FAFAFA"/><path d="M16.2 4H19.5l-6.1 7.2-1.8-2.4L16.2 4ZM4.5 20h3.3l4-4.7-1.7-2.4L4.5 20Z" fill="#D4D4D8"/></svg>',
+        ollama: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.5 3.5c1 0 1.7 1.4 1.9 3h3.2c.2-1.6.9-3 1.9-3s1.7 1.7 1.5 4c1.3 1.2 2 3 2 5 0 4.4-3.1 8-7 8s-7-3.6-7-8c0-2 .7-3.8 2-5-.2-2.3.5-4 1.5-4Z" fill="#FAFAFA"/><circle cx="9.6" cy="12" r="1.2" fill="#18181B"/><circle cx="14.4" cy="12" r="1.2" fill="#18181B"/><path d="M10.8 15c.7.6 1.7.6 2.4 0" stroke="#18181B" stroke-width="1.3" stroke-linecap="round"/></svg>',
+        lmstudio: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4.5" fill="#6C5CE7"/><path d="M7 16V8h2.2v6h3v2H7Zm7.2 0V8h2.1l1.7 3.5L19.7 8h-1.4" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        llamacpp: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 3.5c.9 0 1.5 1.3 1.7 2.8h2.6c.2-1.5.8-2.8 1.7-2.8s1.6 1.5 1.4 3.8c1.2 1.2 1.8 2.9 1.8 4.9 0 4.2-2.8 7.8-6.2 7.8s-6.2-3.6-6.2-7.8c0-2 .6-3.7 1.8-4.9-.2-2.3.5-3.8 1.4-3.8Z" fill="#F59E0B"/><circle cx="9.8" cy="11.8" r="1.1" fill="#18181B"/><circle cx="14.2" cy="11.8" r="1.1" fill="#18181B"/></svg>',
+        vllm: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h4l4 10 4-10h4l-6.5 15h-3L4 5Z" fill="#3B82F6"/><path d="M12 15 16 5h4l-6.5 15H12v-5Z" fill="#FBBF24"/></svg>',
+        localai: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5" fill="#10B981"/><path d="M13 7 8.5 13h3.5l-1 4 4.5-6H12l1-4Z" fill="#FFFFFF"/></svg>',
+        tabby: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 10V4.5L9.5 8h5L19 4.5V10c1 1.1 1.5 2.6 1.5 4.2 0 3.7-3.8 6.3-8.5 6.3s-8.5-2.6-8.5-6.3C3.5 12.6 4 11.1 5 10Z" fill="#F59E0B"/><circle cx="9.2" cy="13" r="1.2" fill="#18181B"/><circle cx="14.8" cy="13" r="1.2" fill="#18181B"/></svg>',
+        textgen: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" fill="#8B5CF6"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 15h4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        litellm: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="4" width="16" height="13" rx="3" fill="#22C55E"/><rect x="7" y="7" width="10" height="5" rx="1" fill="#E0F2FE"/><circle cx="8.5" cy="19.5" r="1.5" fill="#38BDF8"/><circle cx="15.5" cy="19.5" r="1.5" fill="#38BDF8"/></svg>',
+        aphrodite: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 14.9 9l7.1.7-5.3 4.7 1.6 7-6.3-3.7-6.3 3.7 1.6-7L2 9.7 9.1 9 12 2.5Z" fill="#EC4899"/></svg>',
+        custom: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="#94A3B8" stroke-width="1.8"/><path d="M3.8 12h16.4M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5s1.2-6.1 3.6-8.5Z" stroke="#94A3B8" stroke-width="1.6"/></svg>',
+    };
+    function resolveProviderIconId(provider, apiUrl) {
+        const normalized = String(provider || '')
+            .trim()
+            .toLowerCase();
+        if (normalized && normalized !== 'custom' && Object.prototype.hasOwnProperty.call(PROVIDER_ICONS, normalized)) {
+            return normalized;
+        }
+        if (apiUrl) {
+            try {
+                const url = new URL(apiUrl);
+                const host = url.hostname.toLowerCase();
+                const port = url.port;
+                if (host === 'opencode.ai' || host.endsWith('.opencode.ai')) {
+                    if (/\/go(?:\/|$)/i.test(url.pathname))
+                        return 'opencode-go';
+                    if (/\/zen(?:\/|$)/i.test(url.pathname))
+                        return 'zen';
+                    return 'opencode';
+                }
+                if (host === 'api.openai.com' || host.endsWith('.openai.com'))
+                    return 'openai';
+                if (host === 'api.anthropic.com' || host.endsWith('.anthropic.com'))
+                    return 'anthropic';
+                if (host.includes('googleapis.com'))
+                    return 'google';
+                if (host === 'openrouter.ai' || host.endsWith('.openrouter.ai'))
+                    return 'openrouter';
+                if (host === 'api.cloudflare.com')
+                    return 'workers-ai';
+                if (host.endsWith('deepseek.com'))
+                    return 'deepseek';
+                if (host.endsWith('moonshot.ai') || host.endsWith('moonshot.cn'))
+                    return 'kimi';
+                if (host.endsWith('groq.com'))
+                    return 'groq';
+                if (host === 'codestral.mistral.ai')
+                    return 'codestral';
+                if (host.endsWith('mistral.ai'))
+                    return 'mistral';
+                if (host === 'api.x.ai' || host.endsWith('.x.ai'))
+                    return 'xai';
+                if (host === 'api.z.ai' || host.endsWith('.z.ai') || host.endsWith('bigmodel.cn'))
+                    return 'zai';
+                if (host.endsWith('minimax.io') || host.endsWith('minimax.chat'))
+                    return 'minimax';
+                if (host.endsWith('together.xyz') || host.endsWith('together.ai'))
+                    return 'together';
+                if (host.endsWith('fireworks.ai'))
+                    return 'fireworks';
+                if (host.endsWith('nvidia.com'))
+                    return 'nvidia';
+                if (host.endsWith('cerebras.ai'))
+                    return 'cerebras';
+                if (host.endsWith('sambanova.ai'))
+                    return 'sambanova';
+                if (host.endsWith('siliconflow.com') || host.endsWith('siliconflow.cn'))
+                    return 'siliconflow';
+                if (host.endsWith('novita.ai'))
+                    return 'novita';
+                if (host.includes('dashscope'))
+                    return 'dashscope';
+                if (host.endsWith('huggingface.co'))
+                    return 'huggingface';
+                if (port === '11434')
+                    return 'ollama';
+                if (port === '1234')
+                    return 'lmstudio';
+            }
+            catch {
+                /* ignore invalid URL */
+            }
+        }
+        return 'custom';
+    }
+    function createProviderIcon(provider, apiUrl, extraClass = '') {
+        const iconId = resolveProviderIconId(provider, apiUrl);
+        const span = element('span', extraClass ? `agy-provider-icon ${extraClass}` : 'agy-provider-icon');
+        span.dataset.agyProviderIcon = '1';
+        span.dataset.provider = iconId;
+        span.setAttribute('aria-hidden', 'true');
+        span.innerHTML = PROVIDER_ICONS[iconId] || PROVIDER_ICONS.custom;
+        return span;
+    }
+    function normalizeModelLabel(raw) {
+        return raw
+            .replace(/[▾▲▼◂▸◀▶]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+    function stripEffortAndBadgeSuffix(normalized) {
+        return normalized
+            .replace(/\s+new$/i, '')
+            .replace(/\s+(?:extra\s+high|low|medium|high)$/i, '')
+            .replace(/\s*\((?:extra\s+high|low|medium|high)\)$/i, '')
+            .trim();
+    }
+    function buildProviderLookup(models) {
+        const lookup = new Map();
+        for (const model of models) {
+            if (!model || model.enabled === false)
+                continue;
+            const entry = {
+                provider: String(model.provider || 'custom'),
+                apiUrl: typeof model.apiUrl === 'string' ? model.apiUrl : undefined,
+            };
+            const keys = [];
+            if (typeof model.displayName === 'string')
+                keys.push(model.displayName);
+            if (typeof model.name === 'string') {
+                keys.push(model.name, model.name.replace(/^models\//, ''));
+            }
+            if (typeof model.externalModelName === 'string')
+                keys.push(model.externalModelName);
+            const group = model.effortGroup;
+            if (group && typeof group === 'object' && typeof group.displayName === 'string' && group.displayName.trim()) {
+                keys.push(group.displayName);
+                if (typeof group.label === 'string' && group.label.trim()) {
+                    keys.push(`${group.displayName} ${group.label}`, `${group.displayName} (${group.label})`);
+                }
+            }
+            for (const raw of keys) {
+                const key = normalizeModelLabel(raw);
+                if (key && !lookup.has(key))
+                    lookup.set(key, entry);
+            }
+        }
+        return lookup;
+    }
+    function lookupProviderForElement(node, lookup) {
+        if (!lookup.size)
+            return undefined;
+        const leaves = Array.from(node.querySelectorAll('*')).filter((child) => !child.children.length && !child.closest('[data-agy-provider-icon]'));
+        for (const leaf of leaves) {
+            const text = normalizeModelLabel(leaf.textContent || '');
+            if (!text || text === 'new')
+                continue;
+            const direct = lookup.get(text) || lookup.get(stripEffortAndBadgeSuffix(text));
+            if (direct)
+                return direct;
+        }
+        const full = normalizeModelLabel(node.textContent || '');
+        if (!full)
+            return undefined;
+        return lookup.get(full) || lookup.get(stripEffortAndBadgeSuffix(full));
+    }
+    function findFirstTextNode(root) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let current = walker.nextNode();
+        while (current) {
+            const parent = current.parentElement;
+            if (parent &&
+                !parent.closest('[data-agy-provider-icon]') &&
+                (current.textContent || '').replace(/\s+/g, '').length > 0) {
+                return current;
+            }
+            current = walker.nextNode();
+        }
+        return null;
+    }
+    function hasNativeIconBeforeText(root, firstText) {
+        const media = Array.from(root.querySelectorAll('svg, img')).filter((el) => !el.closest('[data-agy-provider-icon]'));
+        if (!media.length)
+            return false;
+        if (!firstText)
+            return true;
+        return media.some((el) => Boolean(el.compareDocumentPosition(firstText) & Node.DOCUMENT_POSITION_FOLLOWING));
+    }
+    function findEmptyIconSlotBeforeText(root, firstText) {
+        if (!firstText)
+            return null;
+        const candidates = Array.from(root.querySelectorAll('span, div'));
+        for (const candidate of candidates) {
+            if (candidate.closest('[data-agy-provider-icon]'))
+                continue;
+            if (!(candidate.compareDocumentPosition(firstText) & Node.DOCUMENT_POSITION_FOLLOWING))
+                continue;
+            if (candidate.contains(firstText))
+                continue;
+            if ((candidate.textContent || '').trim() !== '')
+                continue;
+            if (candidate.querySelector('svg, img'))
+                continue;
+            if (!candidate.children.length)
+                return candidate;
+        }
+        return null;
+    }
+    let providerLookup = new Map();
+    let providerLookupLoading = false;
+    function refreshProviderLookup(force = false) {
+        const cached = customModelsCache.models;
+        if (!force && cached.length && Date.now() - customModelsCache.ts < 30000) {
+            providerLookup = buildProviderLookup(cached);
+            return;
+        }
+        if (providerLookupLoading)
+            return;
+        providerLookupLoading = true;
+        if (force)
+            customModelsCache.ts = 0;
+        void getCustomModelsForInjection()
+            .then((models) => {
+            providerLookup = buildProviderLookup(models);
+            if (pickerSearch && pickerVisible(pickerSearch.menu))
+                syncModelPickerIcons(pickerSearch.menu);
+            syncComposerProviderIcons();
+        })
+            .finally(() => {
+            providerLookupLoading = false;
+        });
+    }
+    function syncModelPickerIcons(menu) {
+        if (!pickerVisible(menu))
+            return;
+        if (!providerLookup.size && customModelsCache.models.length) {
+            providerLookup = buildProviderLookup(customModelsCache.models);
+        }
+        if (!providerLookup.size) {
+            refreshProviderLookup();
+            return;
+        }
+        const items = Array.from(menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], button')).filter((node) => !node.parentElement?.closest('[role="menuitem"], [role="menuitemradio"], [role="option"]') &&
+            !node.closest('.agy-model-search-box') &&
+            !/^View\s+Usage/i.test(node.textContent?.trim() || ''));
+        for (const item of items) {
+            const match = lookupProviderForElement(item, providerLookup);
+            const existing = item.querySelector('[data-agy-provider-icon]');
+            if (!match) {
+                existing?.remove();
+                continue;
+            }
+            const iconId = resolveProviderIconId(match.provider, match.apiUrl);
+            if (existing && existing.dataset.provider === iconId)
+                continue;
+            const firstText = findFirstTextNode(item);
+            if (hasNativeIconBeforeText(item, firstText)) {
+                existing?.remove();
+                continue;
+            }
+            existing?.remove();
+            installStyles();
+            const slot = findEmptyIconSlotBeforeText(item, firstText);
+            if (slot) {
+                slot.append(createProviderIcon(match.provider, match.apiUrl));
+            }
+            else {
+                const icon = createProviderIcon(match.provider, match.apiUrl, 'agy-provider-icon-inline');
+                const textAnchor = firstText?.parentElement;
+                if (textAnchor && textAnchor !== item && item.contains(textAnchor)) {
+                    textAnchor.insertAdjacentElement('beforebegin', icon);
+                }
+                else {
+                    item.prepend(icon);
+                }
+            }
+        }
+    }
+    function syncComposerProviderIcons() {
+        if (!providerLookup.size && customModelsCache.models.length) {
+            providerLookup = buildProviderLookup(customModelsCache.models);
+        }
+        if (!providerLookup.size) {
+            refreshProviderLookup();
+            return;
+        }
+        const triggerSelector = '[data-testid="model-selector-trigger"], button[aria-label*="Select model" i], ' +
+            'button[aria-label*="Choose model" i], button[aria-label*="Switch model" i]';
+        const triggers = Array.from(document.querySelectorAll(triggerSelector)).filter((node) => !node.closest('#agy-custom-models-section, #agy-modal-overlay') && pickerVisible(node));
+        for (const trigger of triggers) {
+            const sibling = trigger.previousElementSibling instanceof HTMLElement &&
+                trigger.previousElementSibling.hasAttribute('data-agy-provider-icon')
+                ? trigger.previousElementSibling
+                : null;
+            const match = lookupProviderForElement(trigger, providerLookup);
+            if (!match) {
+                sibling?.remove();
+                continue;
+            }
+            const firstText = findFirstTextNode(trigger);
+            if (hasNativeIconBeforeText(trigger, firstText)) {
+                sibling?.remove();
+                continue;
+            }
+            const iconId = resolveProviderIconId(match.provider, match.apiUrl);
+            if (sibling && sibling.dataset.provider === iconId)
+                continue;
+            sibling?.remove();
+            installStyles();
+            const parent = trigger.parentElement;
+            if (parent && !parent.hasAttribute('data-agy-provider-toolbar')) {
+                parent.setAttribute('data-agy-provider-toolbar', '');
+            }
+            trigger.insertAdjacentElement('beforebegin', createProviderIcon(match.provider, match.apiUrl, 'agy-composer-provider-icon'));
+        }
     }
     function openModal(title) {
         cancelModalOperation?.();
@@ -552,7 +895,9 @@ window.addEventListener('DOMContentLoaded', () => {
         fleetEpoch++;
         quotaCache.clear();
         customModelsCache.ts = 0;
+        providerLookup = new Map();
         await renderCustomModelsList();
+        refreshProviderLookup(true);
         const mount = findSettingsMount();
         if (mount)
             findRefreshButton(mount)?.click();
@@ -1081,6 +1426,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 return;
             const restoreScroll = captureScrollPosition(target);
             modelList = models;
+            providerLookup = buildProviderLookup(models);
             renderGoogleFleet();
             void refreshFleetQuotas();
             const content = document.createDocumentFragment();
@@ -1103,7 +1449,9 @@ window.addEventListener('DOMContentLoaded', () => {
                 const group = element('section', 'agy-group');
                 const header = element('div', 'agy-group-heading');
                 const heading = element('div');
-                heading.append(element('h3', '', `${first.provider} · ${models.filter((model) => model.enabled !== false).length}/${models.length} enabled`), element('div', 'agy-muted', first.apiUrl));
+                const groupTitle = element('h3', 'agy-group-title');
+                groupTitle.append(createProviderIcon(first.provider, first.apiUrl), element('span', '', `${first.provider} · ${models.filter((model) => model.enabled !== false).length}/${models.length} enabled`));
+                heading.append(groupTitle, element('div', 'agy-muted', first.apiUrl));
                 const groupStatus = statusNode();
                 const actions = element('div', 'agy-actions');
                 actions.append(button('Discover models', () => openModelModal(first, 'discover'), groupStatus));
@@ -1121,6 +1469,12 @@ window.addEventListener('DOMContentLoaded', () => {
                     row.dataset.enabled = String(model.enabled !== false);
                     const info = element('div', 'agy-row-info');
                     info.append(element('strong', '', model.displayName || model.name), element('div', 'agy-muted', model.externalModelName));
+                    if (model.effortGroup &&
+                        typeof model.effortGroup === 'object' &&
+                        typeof model.effortGroup.id === 'string' &&
+                        typeof model.effortGroup.label === 'string') {
+                        info.append(element('div', 'agy-muted', `Thinking effort group: ${model.effortGroup.displayName || model.effortGroup.id} (${model.effortGroup.label})`));
+                    }
                     if (model.nativePickerAvailable === false)
                         info.append(element('div', 'agy-muted', typeof model.nativePickerError === 'string'
                             ? model.nativePickerError
@@ -1140,9 +1494,30 @@ window.addEventListener('DOMContentLoaded', () => {
                         : [
                             button('Effort variants', () => {
                                 const { body, status, close } = openModal('Create reasoning variants');
-                                body.append(element('p', 'agy-muted', 'Creates three copies with low, medium and high reasoning effort. The provider must support reasoning. For Google and Anthropic formats the thinking budgets are 1,024 / 4,096 / 8,192 tokens; output limits increase if needed to fit the budget. Existing models and credentials are preserved.'));
-                                body.append(button('Create three variants', async () => {
-                                    requireSuccess(await electron_1.ipcRenderer.invoke('storage:create-effort-variants', model.name));
+                                body.append(element('p', 'agy-muted', 'Converts this model into the Medium effort entry (or the first selected level) and creates the remaining levels in one native Thinking effort submenu. For Google and Anthropic formats the thinking budgets are 1,024 / 4,096 / 8,192 / 16,384 tokens; output limits increase if needed. Existing credentials are preserved.'));
+                                const levelDefinitions = [
+                                    ['low', 'Low', true],
+                                    ['medium', 'Medium', true],
+                                    ['high', 'High', true],
+                                    ['xhigh', 'Extra High', false],
+                                ];
+                                const levelChecks = levelDefinitions.map(([suffix, label, checked]) => {
+                                    const wrapper = element('label', 'agy-choice');
+                                    const checkbox = element('input');
+                                    checkbox.type = 'checkbox';
+                                    checkbox.id = `agy-variant-level-${suffix}`;
+                                    checkbox.checked = checked;
+                                    wrapper.append(checkbox, element('span', '', label));
+                                    body.append(wrapper);
+                                    return { suffix, checkbox };
+                                });
+                                body.append(button('Create variants', async () => {
+                                    const levels = levelChecks
+                                        .filter((item) => item.checkbox.checked)
+                                        .map((item) => item.suffix);
+                                    if (!levels.length)
+                                        throw new Error('Select at least one reasoning effort level.');
+                                    requireSuccess(await electron_1.ipcRenderer.invoke('storage:create-effort-variants', model.name, { levels }));
                                     close();
                                     await modelsChanged();
                                 }, status, true));
@@ -1184,8 +1559,18 @@ window.addEventListener('DOMContentLoaded', () => {
             if (!providers.length)
                 throw new Error('Provider presets are unavailable. Close this dialog and try again.');
             const provider = selectField(body, 'Provider', 'agy-provider', providers.map((preset) => [preset.id, preset.label]), existing?.provider || providers[0].id);
+            const providerWrap = element('div', 'agy-provider-select-wrap');
+            const providerIconHost = element('span');
+            provider.replaceWith(providerWrap);
+            providerWrap.append(providerIconHost, provider);
             const preset = () => providers.find((value) => value.id === provider.value) || providers[0];
             const apiUrl = field(body, 'API URL', 'agy-api-url', existing?.apiUrl || preset().defaultUrl, 'url');
+            const updateProviderIconPreview = () => {
+                providerIconHost.replaceChildren(createProviderIcon(provider.value, apiUrl.value));
+            };
+            provider.addEventListener('change', updateProviderIconPreview);
+            apiUrl.addEventListener('input', updateProviderIconPreview);
+            updateProviderIconPreview();
             const workersHint = element('p', 'agy-muted', 'Cloudflare: replace ACCOUNT_ID in the API URL with your 32-character Account ID. Use the Workers AI API token template, or keep your existing authentication headers. Model discovery verifies catalog access; generation is not tested.');
             body.append(workersHint);
             function workersConnection() {
@@ -1289,6 +1674,19 @@ window.addEventListener('DOMContentLoaded', () => {
                 value || 'Use normal model settings',
             ]), String(existing?.compactionReasoningEffort || ''));
             advancedGrid.append(element('p', 'agy-muted', 'Only recognized IDE continuation summaries use this effort. Choose low for faster summaries, or none if your model supports disabling reasoning. Normal chat keeps its settings.'));
+            const initialEffortGroup = mode === 'edit' ? existing?.effortGroup : undefined;
+            const effortGroupId = field(advancedGrid, 'Effort group ID', 'agy-effort-group-id', initialEffortGroup?.id || '');
+            effortGroupId.placeholder = 'e.g. deepseek-v4-1-flash';
+            const effortGroupDisplayName = field(advancedGrid, 'Effort group row label', 'agy-effort-group-display-name', initialEffortGroup?.displayName || '');
+            const effortGroupSuffix = selectField(advancedGrid, 'Effort group level', 'agy-effort-group-suffix', [
+                ['', 'Not grouped'],
+                ['low', 'Low'],
+                ['medium', 'Medium'],
+                ['high', 'High'],
+                ['xhigh', 'Extra High'],
+            ], initialEffortGroup?.suffix || '');
+            const effortGroupLabel = field(advancedGrid, 'Effort group level label', 'agy-effort-group-label', initialEffortGroup?.label || '');
+            advancedGrid.append(element('p', 'agy-muted', 'Models with the same lowercase Effort group ID fold into one native picker row with a Thinking effort submenu.'));
             const maxOutput = field(advancedGrid, 'Maximum output tokens', 'agy-max-output', existing?.maxOutputTokens != null ? String(existing.maxOutputTokens) : '', 'number');
             const context = field(advancedGrid, 'Context window (tokens)', 'agy-context-window', existing?.contextWindow != null ? String(existing.contextWindow) : '', 'number');
             const compactionThreshold = field(advancedGrid, 'IDE compaction threshold (%)', 'agy-compaction-threshold', existing?.compactionThresholdPercent != null ? String(existing.compactionThresholdPercent) : '', 'number');
@@ -1423,6 +1821,27 @@ window.addEventListener('DOMContentLoaded', () => {
                 const customHeaders = readJson(headers, 'Custom headers');
                 if (customHeaders && Object.values(customHeaders).some((value) => typeof value !== 'string'))
                     throw new Error('Custom header values must be strings.');
+                const egId = effortGroupId.value.trim();
+                const egSuffix = effortGroupSuffix.value;
+                const egDisplayName = effortGroupDisplayName.value.trim();
+                const egLabel = effortGroupLabel.value.trim();
+                let effortGroup;
+                if (egId || egSuffix || egDisplayName || egLabel) {
+                    if (!egId || !egSuffix)
+                        throw new Error('Set both Effort group ID and Effort group level, or leave all effort group fields blank.');
+                    const defaultLabels = {
+                        low: 'Low',
+                        medium: 'Medium',
+                        high: 'High',
+                        xhigh: 'Extra High',
+                    };
+                    effortGroup = {
+                        id: egId,
+                        displayName: egDisplayName || title || id.trim(),
+                        suffix: egSuffix,
+                        label: egLabel || defaultLabels[egSuffix],
+                    };
+                }
                 return {
                     ...(mode === 'edit' && existing ? existing : {}),
                     ...connection(),
@@ -1454,6 +1873,7 @@ window.addEventListener('DOMContentLoaded', () => {
                         : undefined,
                     reasoningEffort: effort.value || undefined,
                     compactionReasoningEffort: compactionEffort.value || undefined,
+                    effortGroup,
                     compactionThresholdPercent,
                     thinkingBudget: readNumber(thinking, 'Thinking budget'),
                     maxOutputTokens: readNumber(maxOutput, 'Maximum output tokens', 1),
@@ -1657,7 +2077,9 @@ window.addEventListener('DOMContentLoaded', () => {
                 : 'No local model servers were found. Start a server or add its URL manually.');
             for (const server of result.servers || []) {
                 const row = element('div', 'agy-row');
-                row.append(element('span', '', `${server.provider} · ${server.models.length} models`), element('div', 'agy-muted', server.apiUrl), button('Configure', () => openModelModal({ name: '', provider: server.provider, apiUrl: server.apiUrl, apiKey: 'none', externalModelName: '' }, 'discover'), status));
+                const serverTitle = element('span', 'agy-group-title');
+                serverTitle.append(createProviderIcon(server.provider, server.apiUrl), element('span', '', `${server.provider} · ${server.models.length} models`));
+                row.append(serverTitle, element('div', 'agy-muted', server.apiUrl), button('Configure', () => openModelModal({ name: '', provider: server.provider, apiUrl: server.apiUrl, apiKey: 'none', externalModelName: '' }, 'discover'), status));
                 body.append(row);
             }
         }
@@ -1710,7 +2132,9 @@ window.addEventListener('DOMContentLoaded', () => {
                 list.append(element('p', 'agy-muted', 'No matching requests recorded.'));
             for (const r of rows) {
                 const row = element('div', 'agy-row');
-                row.append(element('strong', '', `${r.model} · ${r.provider}`));
+                const diagTitle = element('strong', 'agy-group-title');
+                diagTitle.append(createProviderIcon(r.provider), element('span', '', `${r.model} · ${r.provider}`));
+                row.append(diagTitle);
                 row.append(element('div', 'agy-muted', `${new Date(r.timestamp).toLocaleTimeString()} · ${r.outcome}${r.status ? ` (HTTP ${r.status})` : ''} · ${r.latencyMs} ms · ${r.kind === 'generation-test' ? 'generation test' : r.stream ? 'streaming' : 'request'}`));
                 if (r.kind === 'native')
                     row.append(element('div', 'agy-muted', r.route === 'account-pool'
@@ -1947,6 +2371,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const hidden = !query || matches > 0;
             if (empty.hidden !== hidden)
                 empty.hidden = hidden;
+            syncModelPickerIcons(menu);
         };
         for (const event of ['pointerdown', 'mousedown', 'click'])
             box.addEventListener(event, (e) => e.stopPropagation());
@@ -1977,10 +2402,13 @@ window.addEventListener('DOMContentLoaded', () => {
             cleanup: () => {
                 for (const node of displays.keys())
                     restore(node);
+                for (const icon of Array.from(menu.querySelectorAll('[data-agy-provider-icon]')))
+                    icon.remove();
                 box.remove();
                 empty.remove();
             },
         };
+        syncModelPickerIcons(menu);
         setTimeout(() => {
             if (box.isConnected && pickerVisible(menu))
                 input.focus();
@@ -1990,7 +2418,9 @@ window.addEventListener('DOMContentLoaded', () => {
         injectCustomModelsSection();
         if (!document.body)
             return;
+        refreshProviderLookup();
         checkModelPickerSearch();
+        syncComposerProviderIcons();
         fleetTimer = setInterval(() => {
             void refreshFleetQuotas();
         }, 30000);
@@ -2002,6 +2432,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 pending = undefined;
                 injectCustomModelsSection();
                 checkModelPickerSearch();
+                syncComposerProviderIcons();
             }, 150);
         });
         observer.observe(document.body, {

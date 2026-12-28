@@ -51,22 +51,47 @@ describe('Google fleet account actions', () => {
     manager.saveModel({ ...googleEntry, googleAccounts: [account], googlePool: { maxConcurrency: 1 } });
     const lease = await acquireGoogleAccount(googleEntry.name, [account], { maxConcurrency: 1 });
     manager.googleSelectAccount({ modelName: googleEntry.name, accountId: account.id });
-    manager.saveModel({ ...manager.store.list()[0], googlePool: { preferredAccountId: account.id, maxConcurrency: 1, strategy: 'adaptive' } });
-    expect(getGooglePoolStatus().find(value => value.id === account.id)?.inFlight).toBe(1);
+    manager.saveModel({
+      ...manager.store.list()[0],
+      googlePool: { preferredAccountId: account.id, maxConcurrency: 1, strategy: 'adaptive' },
+    });
+    expect(getGooglePoolStatus().find((value) => value.id === account.id)?.inFlight).toBe(1);
     await expect(acquireGoogleAccount(googleEntry.name, [account], { maxConcurrency: 1 })).rejects.toThrow(/eligible/);
     lease.release({ status: 429, retryAfterMs: 60000 });
     manager.googleSelectAccount({ modelName: googleEntry.name, accountId: account.id });
-    await expect(acquireGoogleAccount(googleEntry.name, [account], { preferredAccountId: account.id })).rejects.toThrow(/eligible/);
+    await expect(acquireGoogleAccount(googleEntry.name, [account], { preferredAccountId: account.id })).rejects.toThrow(
+      /eligible/,
+    );
     resetGoogleAccountState();
   });
   it('reconnects the selected pool using new pending tokens and preserves other pools', async () => {
     const { directory } = setup();
-    const fresh = { id: 'new-login-id', email: 'same@example.com', label: 'same@example.com', accessToken: 'new-access', refreshToken: 'new-refresh', clientId: 'fixture.apps.googleusercontent.com', expiresAt: Date.now() + 3600000 };
+    const fresh = {
+      id: 'new-login-id',
+      email: 'same@example.com',
+      label: 'same@example.com',
+      accessToken: 'new-access',
+      refreshToken: 'new-refresh',
+      clientId: 'fixture.apps.googleusercontent.com',
+      expiresAt: Date.now() + 3600000,
+    };
     const manager = createModelManager(directory, codec, async () => {}, { loginGoogleAccount: async () => fresh });
-    for (const name of ['models/first', 'models/second']) manager.saveModel({ ...googleEntry, name, customHeaders: { 'X-Private': 'keep-secret' }, googleAccounts: [
-      { ...fresh, id: 'saved-id', label: 'Work account', accessToken: 'revoked-access', refreshToken: 'revoked-refresh' },
-      { id: 'other', accessToken: 'other-access' },
-    ] });
+    for (const name of ['models/first', 'models/second'])
+      manager.saveModel({
+        ...googleEntry,
+        name,
+        customHeaders: { 'X-Private': 'keep-secret' },
+        googleAccounts: [
+          {
+            ...fresh,
+            id: 'saved-id',
+            label: 'Work account',
+            accessToken: 'revoked-access',
+            refreshToken: 'revoked-refresh',
+          },
+          { id: 'other', accessToken: 'other-access' },
+        ],
+      });
     const login = await manager.googleLogin({ clientId: fresh.clientId });
     expect(login.account.refreshToken).toBe('********');
     manager.googleLinkAccount({ modelName: 'models/first', accountId: login.account.id, replaceAccountId: 'saved-id' });
@@ -74,41 +99,76 @@ describe('Google fleet account actions', () => {
       const accounts = model.googleAccounts as GoogleAccount[];
       expect(accounts[0].id).toBe('saved-id');
       expect(accounts[0].label).toBe('Work account');
-      expect(codec.decryptString(accounts[0].refreshToken!)).toBe(model.name === 'models/first' ? 'new-refresh' : 'revoked-refresh');
+      expect(codec.decryptString(accounts[0].refreshToken!)).toBe(
+        model.name === 'models/first' ? 'new-refresh' : 'revoked-refresh',
+      );
       expect(codec.decryptString(accounts[1].accessToken!)).toBe('other-access');
       expect(codec.decryptString((model.customHeaders as Record<string, string>)['X-Private'])).toBe('keep-secret');
     }
   });
   it('deduplicates matching emails and scopes preference and removal to the selected pool', async () => {
     const { directory } = setup();
-    const account = { id: 'pending', email: 'SAME@example.com', accessToken: 'new-access', clientId: 'fixture.apps.googleusercontent.com', expiresAt: Date.now() + 3600000 };
+    const account = {
+      id: 'pending',
+      email: 'SAME@example.com',
+      accessToken: 'new-access',
+      clientId: 'fixture.apps.googleusercontent.com',
+      expiresAt: Date.now() + 3600000,
+    };
     const manager = createModelManager(directory, codec, async () => {}, { loginGoogleAccount: async () => account });
-    manager.saveModel({ ...googleEntry, googleAccounts: [{ id: 'saved', email: 'same@example.com', accessToken: 'old-access' }, { id: 'standby', accessToken: 'standby-token' }] });
-    manager.saveModel({ ...googleEntry, name: 'models/last', googleAccounts: [{ id: 'saved', email: 'same@example.com', accessToken: 'old-access' }] });
+    manager.saveModel({
+      ...googleEntry,
+      googleAccounts: [
+        { id: 'saved', email: 'same@example.com', accessToken: 'old-access' },
+        { id: 'standby', accessToken: 'standby-token' },
+      ],
+    });
+    manager.saveModel({
+      ...googleEntry,
+      name: 'models/last',
+      googleAccounts: [{ id: 'saved', email: 'same@example.com', accessToken: 'old-access' }],
+    });
     const login = await manager.googleLogin({ clientId: account.clientId });
     manager.googleLinkAccount({ modelName: googleEntry.name, accountId: login.account.id });
-    expect((manager.store.read()[0].googleAccounts as GoogleAccount[])).toHaveLength(2);
+    expect(manager.store.read()[0].googleAccounts as GoogleAccount[]).toHaveLength(2);
     manager.googleSelectAccount({ modelName: googleEntry.name, accountId: 'saved' });
     expect((manager.store.read()[0].googlePool as { preferredAccountId: string }).preferredAccountId).toBe('saved');
     expect(manager.store.read()[1].googlePool).toBeUndefined();
     manager.googleRemoveAccount({ modelName: 'models/last', accountId: 'saved' });
     expect(manager.store.read()[1].enabled).toBe(false);
-    expect((manager.store.read()[0].googleAccounts as GoogleAccount[]).some(value => value.id === 'saved')).toBe(true);
+    expect((manager.store.read()[0].googleAccounts as GoogleAccount[]).some((value) => value.id === 'saved')).toBe(
+      true,
+    );
     expect(manager.store.read()[1].googleAccounts).toEqual([]);
     expect((manager.store.read()[1].googlePool as { preferredAccountId?: string }).preferredAccountId).toBeUndefined();
   });
   it('does not partially write a fleet link when one pool exceeds its account limit', async () => {
     const { directory } = setup();
-    const account = { id: 'pending', accessToken: 'new-access', clientId: 'fixture.apps.googleusercontent.com', expiresAt: Date.now() + 3600000 };
+    const account = {
+      id: 'pending',
+      accessToken: 'new-access',
+      clientId: 'fixture.apps.googleusercontent.com',
+      expiresAt: Date.now() + 3600000,
+    };
     const manager = createModelManager(directory, codec, async () => {}, { loginGoogleAccount: async () => account });
     manager.saveModel({ ...googleEntry, googleAccounts: [{ id: 'old', accessToken: 'old' }] });
-    manager.saveModel({ ...googleEntry, name: 'models/full', googleAccounts: Array.from({ length: 50 }, (_, i) => ({ id: `account-${i}`, accessToken: 'token' })) });
+    manager.saveModel({
+      ...googleEntry,
+      name: 'models/full',
+      googleAccounts: Array.from({ length: 50 }, (_, i) => ({ id: `account-${i}`, accessToken: 'token' })),
+    });
     const before = fs.readFileSync(manager.store.filename, 'utf8');
     const login = await manager.googleLogin({ clientId: account.clientId });
-    expect(() => manager.googleLinkAccount({ modelName: 'models/full', accountId: login.account.id })).toThrow(/50 accounts/);
+    expect(() => manager.googleLinkAccount({ modelName: 'models/full', accountId: login.account.id })).toThrow(
+      /50 accounts/,
+    );
     expect(fs.readFileSync(manager.store.filename, 'utf8')).toBe(before);
-    expect(() => manager.googleLinkAccount({ modelName: googleEntry.name, accountId: 'missing-login' })).toThrow(/expired/);
-    expect(() => manager.googleRemoveAccount({ modelName: googleEntry.name, accountId: 'missing' })).toThrow(/No saved/);
+    expect(() => manager.googleLinkAccount({ modelName: googleEntry.name, accountId: 'missing-login' })).toThrow(
+      /expired/,
+    );
+    expect(() => manager.googleRemoveAccount({ modelName: googleEntry.name, accountId: 'missing' })).toThrow(
+      /No saved/,
+    );
   });
 });
 afterEach(async () => {
@@ -131,22 +191,25 @@ describe('model storage and compatibility', () => {
     expect(manager.store.read().map((model) => model.name)).toEqual([entry.name]);
   });
 
-  it('creates explicit effort variants without changing existing models or exposing secrets', () => {
+  it('converts original model into Medium and creates remaining grouped effort variants without exposing secrets', () => {
     const { manager } = setup();
     manager.saveModel({ ...entry, displayName: 'Reasoner', supportsThinking: true });
     manager.saveModel({ ...entry, name: `${entry.name}-low`, externalModelName: 'keep-this' });
     const original = manager.store.read()[0];
-    expect(manager.createEffortVariants(entry.name)).toEqual({ success: true, count: 3 });
+    expect(manager.createEffortVariants(entry.name)).toEqual({ success: true, count: 3, groupId: 'test' });
     const saved = manager.store.read();
-    expect(saved[0]).toEqual(original);
+    expect(saved).toHaveLength(4);
+    expect(saved[0].name).toBe(entry.name);
+    expect(saved[0].reasoningEffort).toBe('medium');
+    expect(saved[0].effortGroup).toEqual({ id: 'test', displayName: 'Reasoner', suffix: 'medium', label: 'Medium' });
     expect(saved[1].externalModelName).toBe('keep-this');
-    expect(saved.slice(2).map((model) => model.name)).toEqual([
-      `${entry.name}-low-2`,
-      `${entry.name}-medium`,
-      `${entry.name}-high`,
+    expect(saved.slice(2).map((model) => model.name)).toEqual([`${entry.name}-low-2`, `${entry.name}-high`]);
+    expect(saved.slice(2).map((model) => model.reasoningEffort)).toEqual(['low', 'high']);
+    expect(saved.slice(2).map((model) => model.effortGroup)).toEqual([
+      { id: 'test', displayName: 'Reasoner', suffix: 'low', label: 'Low' },
+      { id: 'test', displayName: 'Reasoner', suffix: 'high', label: 'High' },
     ]);
-    expect(saved.slice(2).map((model) => model.reasoningEffort)).toEqual(['low', 'medium', 'high']);
-    for (const model of saved.slice(2)) {
+    for (const model of [saved[0], ...saved.slice(2)]) {
       expect(model.apiKey).toBe(original.apiKey);
       expect(model.customHeaders).toEqual(original.customHeaders);
       expect(model.externalModelName).toBe(entry.externalModelName);
@@ -154,25 +217,63 @@ describe('model storage and compatibility', () => {
     expect(JSON.stringify(manager.store.list())).not.toContain('private-');
   });
 
+  it('supports extra high level, non-medium selection, and conflict-free group IDs', () => {
+    const { manager } = setup();
+    manager.saveModel({
+      ...entry,
+      provider: 'anthropic',
+      displayName: 'Claude Custom',
+      maxOutputTokens: 4096,
+      contextWindow: 64000,
+    });
+    const first = manager.createEffortVariants(entry.name, {
+      levels: ['low', 'medium', 'high', 'xhigh'],
+    });
+    expect(first).toEqual({ success: true, count: 4, groupId: 'test' });
+    const afterFirst = manager.store.read();
+    expect(
+      afterFirst.map((model) => [model.name, model.reasoningEffort, model.thinkingBudget, model.effortGroup]),
+    ).toEqual([
+      [entry.name, 'medium', 4096, { id: 'test', displayName: 'Claude Custom', suffix: 'medium', label: 'Medium' }],
+      [`${entry.name}-low`, 'low', 1024, { id: 'test', displayName: 'Claude Custom', suffix: 'low', label: 'Low' }],
+      [`${entry.name}-high`, 'high', 8192, { id: 'test', displayName: 'Claude Custom', suffix: 'high', label: 'High' }],
+      [
+        `${entry.name}-xhigh`,
+        'xhigh',
+        16384,
+        { id: 'test', displayName: 'Claude Custom', suffix: 'xhigh', label: 'Extra High' },
+      ],
+    ]);
+    // Selecting levels without medium converts the source into the first selected level with a non-colliding groupId.
+    const second = manager.createEffortVariants(entry.name, { levels: ['low', 'high'] });
+    expect(second).toEqual({ success: true, count: 2, groupId: 'test-2' });
+    expect(manager.store.read()[0].effortGroup).toMatchObject({ id: 'test-2', suffix: 'low', label: 'Low' });
+    expect(() => manager.createEffortVariants(entry.name, { levels: [] })).toThrow('Select at least one');
+  });
+
   it('creates valid Anthropic thinking budgets and rejects unsupported or too-small configurations before writing', () => {
     const { manager } = setup();
     manager.saveModel({ ...entry, provider: 'anthropic', maxOutputTokens: 4096, contextWindow: 32000 });
     manager.createEffortVariants(entry.name);
     expect(
-      manager.store
-        .read()
-        .slice(1)
-        .map((model) => [model.thinkingBudget, model.maxOutputTokens]),
+      manager.store.read().map((model) => [model.reasoningEffort, model.thinkingBudget, model.maxOutputTokens]),
     ).toEqual([
-      [1024, 4096],
-      [4096, 5120],
-      [8192, 9216],
+      ['medium', 4096, 5120],
+      ['low', 1024, 4096],
+      ['high', 8192, 9216],
     ]);
-    manager.saveModel({ ...entry, supportsThinking: false });
-    expect(() => manager.createEffortVariants(entry.name)).toThrow('without reasoning support');
-    manager.saveModel({ ...entry, provider: 'anthropic', maxOutputTokens: 4096, contextWindow: 8192 });
+    manager.saveModel({ ...entry, name: 'models/no-think', externalModelName: 'no-think', supportsThinking: false });
+    expect(() => manager.createEffortVariants('models/no-think')).toThrow('without reasoning support');
+    manager.saveModel({
+      ...entry,
+      name: 'models/small-ctx',
+      externalModelName: 'small-ctx',
+      provider: 'anthropic',
+      maxOutputTokens: 4096,
+      contextWindow: 8192,
+    });
     const before = manager.store.read();
-    expect(() => manager.createEffortVariants(entry.name)).toThrow('context window is too small');
+    expect(() => manager.createEffortVariants('models/small-ctx')).toThrow('context window is too small');
     expect(manager.store.read()).toEqual(before);
   });
 
@@ -278,7 +379,9 @@ describe('model storage and compatibility', () => {
     });
     const result = await manager.googleTestAccount({ modelName: googleEntry.name, accountId: 'quota-endpoint' });
     expect(requests).toBe(1);
-    expect(result.quota.buckets).toEqual([{ id: 'fixture', remainingFraction: 0.75, resetTime: undefined, scope: 'user' }]);
+    expect(result.quota.buckets).toEqual([
+      { id: 'fixture', remainingFraction: 0.75, resetTime: undefined, scope: 'user' },
+    ]);
   });
 
   it('does not let a stale refresh overwrite credentials edited while a test was in flight', async () => {
@@ -439,7 +542,7 @@ describe('model storage and compatibility', () => {
     expect(manager.store.list()[0].displayName).toBe('Edited after login expiry');
   });
 
-  it('prefers a saved model\'s edited credentials over the retained pending login', async () => {
+  it("prefers a saved model's edited credentials over the retained pending login", async () => {
     const { directory } = setup();
     const account = {
       id: 'edited-batch',
